@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000">
+<title>For the best mom</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#000;color:#fff}
+body{font-family:Consolas,"Courier New",monospace}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px}
+canvas{display:block;width:min(100%,1050px);height:auto;background:#000}
+.controls,details{width:min(100%,1050px)}
+.controls{text-align:right;padding:8px 0}
+button,summary{background:none;border:0;color:#fff;font:14px Consolas,monospace;text-decoration:underline;cursor:pointer;padding:6px}
+pre{max-height:65vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#111;color:#fff;padding:14px;font:12px/1.5 Consolas,monospace}
+</style>
+</head>
+<body>
+<main>
+<canvas id="screen" width="1260" height="936" aria-label="Анимация цветка и кошки"></canvas>
+<div class="controls"><button id="again" type="button">[ повторить ]</button></div>
+<details><summary>Исходный код C</summary><pre><code id="source">Загрузка исходного кода…</code></pre></details>
+</main>
+<script>
+(() => {
+  const WIDTH=105, HEIGHT=52, CELL_W=12, CELL_H=18;
+  const PINK=213, BRIGHT=205, DARK=201, GREEN=114, WHITE=15, GRAY=250;
+  const palette={
+    213:"#ff5fd7", 205:"#ff9cff", 201:"#ff00af",
+    114:"#5fff87", 15:"#ffffff", 250:"#c8c8c8"
+  };
+  const canvas=document.getElementById("screen");
+  const ctx=canvas.getContext("2d");
+  const chars=Array.from({length:HEIGHT},()=>Array(WIDTH).fill(" "));
+  const colors=Array.from({length:HEIGHT},()=>Array(WIDTH).fill(0));
+
+  function put(x,y,symbol,color) {
+    if(x>=0 && x<WIDTH && y>=0 && y<HEIGHT) {
+      chars[y][x]=symbol;
+      colors[y][x]=color;
+    }
+  }
+
+  function ellipse(x,y,cx,cy,rx,ry) {
+    const dx=(x-cx)/rx;
+    const dy=(y-cy)/ry;
+    return dx*dx+dy*dy<=1.0;
+  }
+
+  // Точная копия формулы из triangle() в исходном C.
+  function triangle(x,y,x1,y1,x2,y2,x3,y3) {
+    const a=(x1-x)*(y2-y)-(x2-x)*(y1-y);
+    const b=(x2-x)*(y3-y)-(x3-x)*(y2-y);
+    const c=(x3-x)*(y1-y)-(x1-x)*(y3-y);
+    return (a>=0 && b>=0 && c>=0) ||
+           (a<=0 && b<=0 && c<=0);
+  }
+
+  function drawFlower() {
+    const digits="0123456789";
+    const cx=23, cy=13;
+
+    for(let y=0;y<HEIGHT;y++) {
+      for(let x=0;x<WIDTH;x++) {
+        const dx=(x-cx)/16.0;
+        const dy=(y-cy)/9.0;
+        const angle=Math.atan2(dy,dx);
+        const r=Math.sqrt(dx*dx+dy*dy);
+        const edge=0.72+0.22*Math.cos(7*angle)+0.04*Math.cos(14*angle);
+
+        if(r<=edge) {
+          const n=Math.abs(x*7+y*13+x*y)%10;
+          let shade=PINK;
+          if(r<0.3) shade=DARK;
+          else if(n%3===0) shade=BRIGHT;
+          put(x,y,digits[n],shade);
+        }
+      }
+    }
+
+    for(let y=22;y<43;y++) {
+      const x=cx+Math.trunc(Math.sin(y*0.15)*2);
+      put(x,y,"1",GREEN);
+      put(x+1,y,"0",GREEN);
+    }
+
+    for(let i=0;i<9;i++) {
+      put(cx-i-2,31-Math.trunc(i/2),"0",GREEN);
+      put(cx-i-3,30-Math.trunc(i/2),"1",GREEN);
+      put(cx+i+3,36-Math.trunc(i/2),"0",GREEN);
+      put(cx+i+4,35-Math.trunc(i/2),"1",GREEN);
+    }
+  }
+
+  function drawHearts() {
+    put(5,8,"<",BRIGHT); put(6,8,"3",BRIGHT);
+    put(43,7,"<",PINK); put(44,7,"3",PINK);
+    put(8,28,"<",DARK); put(9,28,"3",DARK);
+    put(48,31,"<",BRIGHT); put(49,31,"3",BRIGHT);
+    put(38,4,"*",PINK); put(13,40,"*",BRIGHT);
+    put(51,18,"*",DARK);
+    put(56,10,"<",PINK); put(57,10,"3",PINK);
+  }
+
+  function isCat(x,y) {
+    const head=ellipse(x,y,78,13,9,8);
+    const ear1=triangle(x,y,70,11,70,3,76,8);
+    const ear2=triangle(x,y,80,8,87,3,87,12);
+    const body=ellipse(x,y,77,31,11,13);
+    const neck=ellipse(x,y,80,23,7,9);
+    const legs=(x>=78 && x<=85 && y>=35 && y<=45);
+    const backLeg=ellipse(x,y,70,41,8,4);
+    const tail=
+      ellipse(x,y,61,41,9,3) ||
+      ellipse(x,y,55,37,4,6) ||
+      ellipse(x,y,57,44,6,2);
+
+    return head || ear1 || ear2 || body || neck ||
+           legs || backLeg || tail;
+  }
+
+  function drawCat() {
+    const digits="0123456789";
+    for(let y=0;y<HEIGHT;y++) {
+      for(let x=0;x<WIDTH;x++) {
+        if(isCat(x,y)) {
+          const n=Math.abs(x*7+y*13+x*y)%10;
+          const shade=(n%4===0)?GRAY:WHITE;
+          put(x,y,digits[n],shade);
+        }
+      }
+    }
+
+    put(83,12,"@",DARK);
+    put(87,15,"*",PINK);
+    put(88,14,"-",DARK);
+    put(89,13,"-",DARK);
+    put(88,16,"-",DARK);
+  }
+
+  function drawMessage() {
+    const message="FOR THE BEST MOM <3";
+    const x=43, y=49;
+    for(let i=0;message[i]!=="\0" && i<message.length;i++) {
+      put(x+i,y,message[i],DARK);
+    }
+  }
+
+  function drawRow(y) {
+    ctx.font='15px Consolas,"Courier New",monospace';
+    ctx.textBaseline="alphabetic";
+    for(let x=0;x<WIDTH;x++) {
+      const symbol=chars[y][x];
+      if(symbol!==" ") {
+        ctx.fillStyle=palette[colors[y][x]] || "#ffffff";
+        ctx.fillText(symbol,x*CELL_W+1,y*CELL_H+14);
+      }
+    }
+  }
+
+  let timer=null;
+  function play() {
+    if(timer!==null) clearInterval(timer);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    let y=0;
+    timer=setInterval(() => {
+      drawRow(y);
+      y++;
+      if(y>=HEIGHT) {
+        clearInterval(timer);
+        timer=null;
+      }
+    },45);
+  }
+
+  drawFlower();
+  drawCat();
+  drawHearts();
+  drawMessage();
+  play();
+
+  document.getElementById("again").addEventListener("click",play);
+
+  fetch("./main.c")
+    .then(response => {
+      if(!response.ok) throw new Error("main.c not found");
+      return response.text();
+    })
+    .then(source => {
+      document.getElementById("source").textContent=source;
+    })
+    .catch(() => {
+      document.getElementById("source").textContent=
+        "Не удалось загрузить main.c. Проверьте, что файл лежит рядом с index.html.";
+    });
+})();
+</script>
+</body>
+</html>
